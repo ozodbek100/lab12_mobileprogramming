@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../data/people_api.dart';
+import '../data/settings_store.dart';
 import '../models/person.dart';
 
 sealed class PeopleState {
@@ -24,16 +25,19 @@ final class PeopleLoaded extends PeopleState {
 }
 
 class PeopleCubit extends Cubit<PeopleState> {
-  PeopleCubit(this._api) : super(const PeopleLoading());
+  PeopleCubit(this._api, this._settings) : super(const PeopleLoading());
   final PeopleApi _api;
-  String _seed = 'lab12';
+  final SettingsStore _settings;
 
-  /// Retry calls load() with no argument = same seed.
-  Future<void> load({String? seed}) async {
-    _seed = seed ?? _seed;
+  /// Uses the saved seed, page size and nationalities. Retry = same seed.
+  Future<void> load() async {
     emit(const PeopleLoading());
     try {
-      final page = await _api.getPeople(seed: _seed);
+      final page = await _api.getPeople(
+        seed: _settings.seed,
+        results: _settings.pageSize,
+        nats: _settings.nationalities,
+      );
       if (isClosed) return;
       emit(PeopleLoaded(page.people, seed: page.seed, page: page.page));
     } on ApiException catch (e) {
@@ -41,15 +45,23 @@ class PeopleCubit extends Cubit<PeopleState> {
     }
   }
 
-  /// Pull to refresh = NEW seed = new people.
-  Future<void> refresh() => load(seed: DateTime.now().millisecondsSinceEpoch.toString());
+  /// New seed, saved, then load.
+  Future<void> refresh() async {
+    await _settings.setSeed(DateTime.now().millisecondsSinceEpoch.toString());
+    await load();
+  }
 
   Future<void> loadMore() async {
     final current = state;
     if (current is! PeopleLoaded || current.loadingMore) return;
     emit(PeopleLoaded(current.people, seed: current.seed, page: current.page, loadingMore: true));
     try {
-      final next = await _api.getPeople(seed: current.seed, page: current.page + 1);
+      final next = await _api.getPeople(
+        seed: current.seed,
+        page: current.page + 1,
+        results: _settings.pageSize,
+        nats: _settings.nationalities,
+      );
       if (isClosed) return;
       emit(PeopleLoaded([...current.people, ...next.people], seed: current.seed, page: next.page));
     } on ApiException {
