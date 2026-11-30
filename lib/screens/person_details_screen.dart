@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/person.dart';
+import '../widgets/favourite_button.dart';
 
 class PersonDetailsScreen extends StatelessWidget {
   const PersonDetailsScreen({super.key, required this.person});
@@ -9,7 +10,10 @@ class PersonDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final date = person.birthday.toIso8601String().substring(0, 10);
     return Scaffold(
-      appBar: AppBar(title: Text(person.fullName)),
+      appBar: AppBar(
+  title: Text(person.fullName),
+  actions: [FavouriteButton(person: person)],
+),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
